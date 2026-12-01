@@ -184,10 +184,10 @@ async function loadFails(){
   box.innerHTML="";
   if(!L.length){box.textContent="Aucune réponse refusée en attente.";}
   else{
-   const t=mk("table");t.innerHTML="<thead><tr><th>Participant</th><th>Équipe</th><th>Jour</th><th>Énigme</th><th></th></tr></thead>";
+   const t=mk("table");t.innerHTML="<thead><tr><th>Participant</th><th>Équipe</th><th>Jour</th><th>Énigme</th><th>Réponse donnée</th><th></th></tr></thead>";
    const tb=mk("tbody");
    L.forEach(f=>{
-    const tr=mk("tr");[f.name,f.team||"—",String(f.day),f.title||""].forEach(v=>tr.append(mk("td",{textContent:v})));
+    const tr=mk("tr");[f.name,f.team||"—",String(f.day),f.title||"",f.answer||"—"].forEach(v=>tr.append(mk("td",{textContent:v})));
     const b=mk("button",{className:"btn alt",textContent:"Créditer"});
     b.onclick=async()=>{try{toast(await adm("sv_admin_credit",{p_name:f.name,p_day:f.day,p_credit:true}));await loadFails();await loadDays()}catch(e){toast(err(e),true)}};
     const td=mk("td");td.append(b);tr.append(td);tb.append(tr);

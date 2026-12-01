@@ -68,6 +68,12 @@ section{display:none}section.on{display:block}
 <p class="muted">Modifie un prénom, l'équipe ou le statut remote, puis clique sur « Enregistrer » sur la ligne. Supprimer un participant efface aussi ses points.</p>
 <table><thead><tr><th>Prénom</th><th>Remote</th><th>Équipe</th><th>Énigmes</th><th></th></tr></thead><tbody id="ptb"></tbody></table>
 </div>
+<div class="card"><h2>Points à vérifier</h2>
+<p class="muted">Réponses refusées, jamais résolues ensuite. Si la réponse était bonne (faute de frappe, pluriel…), clique sur « Créditer » : le point est ajouté et la case redevient résolue pour la personne.</p>
+<div id="fails" class="muted">Chargement…</div></div>
+<div class="card"><h3>Créditer ou retirer un point</h3>
+<div class="row"><select id="crName" style="flex:1;min-width:180px"></select><button class="btn alt" id="crLoad">Voir ses énigmes</button></div>
+<div id="crDays" style="margin-top:10px"></div></div>
 <div class="card"><h3>Ajouter un participant</h3>
 <div class="row"><input type="text" id="newName" placeholder="Prénom (+ initiale si doublon)" style="flex:1;min-width:180px" maxlength="40"><label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="newRemote">Remote</label><button class="btn" id="addP">Ajouter</button></div>
 <div class="muted" style="margin-top:6px">Si le tirage est déjà fait, la personne rejoint l'équipe la moins nombreuse.</div>
@@ -145,7 +151,7 @@ document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{
 });
 async function loadAll(){
  try{O=await adm("sv_admin_overview");Z=await adm("sv_admin_puzzles")}catch(e){toast(err(e),true);return}
- renderPlayers();renderPuz();renderTxt();renderCfg();renderBoard();
+ renderPlayers();loadFails();renderPuz();renderTxt();renderCfg();renderBoard();
 }
 
 // ---- Participants
@@ -170,6 +176,49 @@ function renderPlayers(){
 $("addP").onclick=async()=>{
  try{toast(await adm("sv_admin_player_save",{p_old:null,p_new:$("newName").value,p_remote:$("newRemote").checked,p_team:null}));$("newName").value="";$("newRemote").checked=false;await loadAll()}catch(e){toast(err(e),true)}
 };
+
+async function loadFails(){
+ const box=$("fails");
+ try{
+  const L=await adm("sv_admin_failures");
+  box.innerHTML="";
+  if(!L.length){box.textContent="Aucune réponse refusée en attente.";}
+  else{
+   const t=mk("table");t.innerHTML="<thead><tr><th>Participant</th><th>Équipe</th><th>Jour</th><th>Énigme</th><th></th></tr></thead>";
+   const tb=mk("tbody");
+   L.forEach(f=>{
+    const tr=mk("tr");[f.name,f.team||"—",String(f.day),f.title||""].forEach(v=>tr.append(mk("td",{textContent:v})));
+    const b=mk("button",{className:"btn alt",textContent:"Créditer"});
+    b.onclick=async()=>{try{toast(await adm("sv_admin_credit",{p_name:f.name,p_day:f.day,p_credit:true}));await loadFails();await loadDays()}catch(e){toast(err(e),true)}};
+    const td=mk("td");td.append(b);tr.append(td);tb.append(tr);
+   });
+   t.append(tb);box.append(t);
+  }
+  const sel=$("crName"),cur=sel.value;sel.innerHTML="";
+  O.players.forEach(p=>sel.append(mk("option",{value:p.name,textContent:p.name})));
+  if(cur)sel.value=cur;
+ }catch(e){box.textContent=err(e)}
+}
+async function loadDays(){
+ const n=$("crName").value,box=$("crDays");
+ if(!n){box.textContent="";return}
+ try{
+  const L=await adm("sv_admin_player_days",{p_name:n});box.innerHTML="";
+  const ico={solved:"✓ résolue",lost:"✗ ratée",none:"– non jouée"};
+  const t=mk("table");const tb=mk("tbody");
+  L.forEach(d=>{
+   const tr=mk("tr");[ "Jour "+d.day, d.title||"", ico[d.state] ].forEach(v=>tr.append(mk("td",{textContent:v})));
+   const b=mk("button",{className:d.state==="solved"?"btn danger":"btn alt",textContent:d.state==="solved"?"Retirer":"Créditer"});
+   b.onclick=async()=>{
+    if(d.state==="solved"&&!confirm("Retirer le point de "+n+" pour le jour "+d.day+" ?"))return;
+    try{toast(await adm("sv_admin_credit",{p_name:n,p_day:d.day,p_credit:d.state!=="solved"}));await loadFails();await loadDays()}catch(e){toast(err(e),true)}
+   };
+   const td=mk("td");td.append(b);tr.append(td);tb.append(tr);
+  });
+  t.append(tb);box.append(t);
+ }catch(e){box.textContent=err(e)}
+}
+$("crLoad").onclick=loadDays;
 
 // ---- Énigmes
 function renderPuz(){
